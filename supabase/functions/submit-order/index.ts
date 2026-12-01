@@ -13,6 +13,7 @@
 // no JWT, no order.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
+import { buildLineItems, buildWhatsappMessage, type CatalogBook } from "./pricing.ts";
 
 const ALLOWED_ORIGINS = (Deno.env.get("ALLOWED_ORIGINS") ??
   "https://casadeasterionediciones.com,https://www.casadeasterionediciones.com,http://localhost:4321,http://localhost:4322")
@@ -90,20 +91,6 @@ function parseBody(raw: unknown): { items: CartItem[]; customer: Customer } | nu
     notes: cleanStr(c.notes, 1000) || null,
   };
   return { items, customer };
-}
-
-function formatCurrency(amount: number, currency: string): string {
-  if (currency === "COP") {
-    return new Intl.NumberFormat("es-CO", {
-      style: "currency",
-      currency: "COP",
-      maximumFractionDigits: 0,
-    }).format(amount);
-  }
-  return new Intl.NumberFormat("es-CO", {
-    style: "currency",
-    currency,
-  }).format(amount);
 }
 
 Deno.serve(async (req) => {
@@ -187,29 +174,23 @@ Deno.serve(async (req) => {
     console.error("[submit-order] books lookup error:", booksErr);
     return jsonResponse({ error: "lookup_failed" }, { status: 500, origin });
   }
-  const bookBySlug = new Map((books ?? []).map((b) => [b.slug, b] as const));
-  const lineItems: Array<{
-    book: { id: string; slug: string; title: string; isbn: string | null; cover_image_url: string | null; price_amount: number | null; price_currency: string };
-    quantity: number;
-    subtotal: number;
-  }> = [];
-  for (const ci of cartItems) {
-    const b = bookBySlug.get(ci.slug);
-    if (!b) {
-      return jsonResponse(
-        { error: "book_not_found", slug: ci.slug },
-        { status: 400, origin },
-      );
-    }
-    const unit = Number(b.price_amount ?? 0);
-    lineItems.push({ book: b, quantity: ci.quantity, subtotal: unit * ci.quantity });
+  const bookBySlug = new Map((books ?? []).map((b) => [b.slug, b as CatalogBook] as const));
+  const built = buildLineItems(cartItems, bookBySlug);
+  if (!built.ok && built.error === "book_not_found") {
+    return jsonResponse({ error: "book_not_found", slug: built.slug }, { status: 400, origin });
   }
-
-  // Use the first item's currency for the order. All books in this
-  // editorial use the same currency in practice; if mixed, we still
-  // sum the numeric amounts but display whichever was first.
-  const currency = lineItems[0]?.book.price_currency || "COP";
-  const totalAmount = lineItems.reduce((s, li) => s + li.subtotal, 0);
+  if (!built.ok) {
+    // Precio de catálogo inválido (0, negativo, con decimales o < 1000
+    // COP): casi seguro un error al editar el libro en el CMS. No
+    // creamos el pedido. Solo se registran slug y motivo, sin datos
+    // del cliente.
+    console.error("[submit-order] invalid_book_price:", JSON.stringify(built.issues));
+    return jsonResponse(
+      { error: "invalid_book_price", slugs: built.issues.map((i) => i.slug) },
+      { status: 409, origin },
+    );
+  }
+  const { lineItems, total: totalAmount, currency } = built;
 
   // 4. WhatsApp config from site_configuration.
   const { data: cfgRows } = await admin
@@ -227,32 +208,17 @@ Deno.serve(async (req) => {
   // 5. Build the message body. The customer-facing template is mostly
   // single-book ("{title}"), so when we have a cart we render a list.
   const fullName = customer.full_name || (user.user_metadata?.full_name as string | undefined) || profileEmail;
-  const lines: string[] = [];
-  lines.push(`Hola, soy ${fullName}.`);
-  lines.push("Me interesan los siguientes libros:");
-  lines.push("");
-  for (const li of lineItems) {
-    const price = li.book.price_amount != null
-      ? formatCurrency(Number(li.book.price_amount), li.book.price_currency)
-      : "consultar precio";
-    const qty = li.quantity > 1 ? ` × ${li.quantity}` : "";
-    lines.push(`• ${li.book.title}${qty} — ${price}`);
-  }
-  lines.push("");
-  if (lineItems.some((li) => li.book.price_amount != null)) {
-    lines.push(`Total estimado: ${formatCurrency(totalAmount, currency)}`);
-    lines.push("");
-  }
-  if (customer.phone) lines.push(`Teléfono: ${customer.phone}`);
-  if (customer.notes) {
-    lines.push("");
-    lines.push(`Notas: ${customer.notes}`);
-  }
-  // Fallback path: if the editor configured a single-book template
-  // we still surface it as a header for the very first book — keeps
-  // backward compatibility with the existing UX.
+  // messageTemplate es de un solo libro ("{title}"); con carrito
+  // armamos una lista. Se conserva la lectura por compatibilidad.
   void messageTemplate;
-  const message = lines.join("\n");
+  const message = buildWhatsappMessage({
+    fullName,
+    lineItems,
+    total: totalAmount,
+    currency,
+    phone: customer.phone,
+    notes: customer.notes,
+  });
 
   // 6. Insert purchase_intent + items.
   const { data: intent, error: intentErr } = await admin
@@ -281,8 +247,8 @@ Deno.serve(async (req) => {
     book_slug: li.book.slug,
     book_isbn: li.book.isbn,
     cover_image_url: li.book.cover_image_url,
-    unit_price: li.book.price_amount,
-    currency: li.book.price_currency,
+    unit_price: li.unitPrice,
+    currency: li.book.price_currency || "COP",
     quantity: li.quantity,
     position: idx,
   }));

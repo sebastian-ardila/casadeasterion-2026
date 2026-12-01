@@ -592,7 +592,12 @@ import Layout from "~/layouts/Layout.astro";
       } catch (err) {
         setSubmitBusy(false, "Enviar a WhatsApp");
         if (errEl) {
-          errEl.textContent = "No pudimos procesar el pedido. Intenta de nuevo.";
+          // invalid_book_price: el precio de un libro en el catálogo
+          // está mal cargado; reintentar no sirve.
+          errEl.textContent =
+            err instanceof Error && err.message === "invalid_book_price"
+              ? "Uno de los libros tiene un problema con su precio. Escríbenos por WhatsApp y te ayudamos."
+              : "No pudimos procesar el pedido. Intenta de nuevo.";
           errEl.classList.remove("hidden");
         }
         console.error("[checkout]", err);
