@@ -19,6 +19,9 @@ dist/
 supabase/.branches
 supabase/.temp
 
+# Database backups (contienen datos personales: emails de suscriptores, perfiles)
+backups/
+
 # Logs
 *.log
 npm-debug.log*
