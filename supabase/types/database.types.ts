@@ -22,6 +22,7 @@ export type Database = {
           note: string | null
           role: string
         }
+        ComputedFields: never
         Insert: {
           added_at?: string
           added_by?: string | null
@@ -53,6 +54,7 @@ export type Database = {
           resource: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           level?: string
           profile_id: string
@@ -87,6 +89,7 @@ export type Database = {
           resource: string
           table_name: string
         }
+        ComputedFields: never
         Insert: {
           action: string
           actor_id?: string | null
@@ -125,7 +128,7 @@ export type Database = {
           created_at: string
           id: string
           keywords: string[] | null
-          links: Json
+          links: NonNullable<Json>
           name: string
           photo_url: string | null
           role_tags: string[]
@@ -133,12 +136,13 @@ export type Database = {
           updated_at: string
           updated_by: string | null
         }
+        ComputedFields: never
         Insert: {
           bio_md?: string | null
           created_at?: string
           id?: string
           keywords?: string[] | null
-          links?: Json
+          links?: NonNullable<Json>
           name: string
           photo_url?: string | null
           role_tags?: string[]
@@ -151,7 +155,7 @@ export type Database = {
           created_at?: string
           id?: string
           keywords?: string[] | null
-          links?: Json
+          links?: NonNullable<Json>
           name?: string
           photo_url?: string | null
           role_tags?: string[]
@@ -176,6 +180,7 @@ export type Database = {
           created_at: string
           sort_order: number
         }
+        ComputedFields: never
         Insert: {
           author_id: string
           book_id: string
@@ -212,6 +217,7 @@ export type Database = {
           created_at: string
           sort_order: number
         }
+        ComputedFields: never
         Insert: {
           author_id: string
           book_id: string
@@ -248,6 +254,7 @@ export type Database = {
           created_at: string
           sort_order: number
         }
+        ComputedFields: never
         Insert: {
           author_id: string
           book_id: string
@@ -284,6 +291,7 @@ export type Database = {
           created_at: string
           sort_order: number
         }
+        ComputedFields: never
         Insert: {
           author_id: string
           book_id: string
@@ -342,6 +350,7 @@ export type Database = {
           updated_by: string | null
           whatsapp_message_override: string | null
         }
+        ComputedFields: never
         Insert: {
           author_id?: string | null
           canonical_url?: string | null
@@ -442,6 +451,7 @@ export type Database = {
           updated_at: string
           updated_by: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           description?: string | null
@@ -490,6 +500,7 @@ export type Database = {
           updated_at: string
           updated_by: string | null
         }
+        ComputedFields: never
         Insert: {
           category_id?: string | null
           cover_image_url?: string | null
@@ -539,6 +550,7 @@ export type Database = {
           last_dispatched_at: string | null
           requested_at: string
         }
+        ComputedFields: never
         Insert: {
           id: number
           last_dispatched_at?: string | null
@@ -558,6 +570,7 @@ export type Database = {
           post_id: string
           sort_order: number
         }
+        ComputedFields: never
         Insert: {
           author_id: string
           created_at?: string
@@ -594,6 +607,7 @@ export type Database = {
           post_id: string
           sort_order: number
         }
+        ComputedFields: never
         Insert: {
           author_id: string
           created_at?: string
@@ -630,6 +644,7 @@ export type Database = {
           post_id: string
           sort_order: number
         }
+        ComputedFields: never
         Insert: {
           author_id: string
           created_at?: string
@@ -666,6 +681,7 @@ export type Database = {
           post_id: string
           sort_order: number
         }
+        ComputedFields: never
         Insert: {
           author_id: string
           created_at?: string
@@ -720,6 +736,7 @@ export type Database = {
           updated_at: string
           updated_by: string | null
         }
+        ComputedFields: never
         Insert: {
           author_id?: string | null
           book_id?: string | null
@@ -810,6 +827,7 @@ export type Database = {
           role: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           avatar_url?: string | null
           created_at?: string
@@ -847,6 +865,7 @@ export type Database = {
           quantity: number
           unit_price: number | null
         }
+        ComputedFields: never
         Insert: {
           book_id?: string | null
           book_isbn?: string | null
@@ -908,6 +927,7 @@ export type Database = {
           updated_by: string | null
           whatsapp_message: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           currency?: string
@@ -961,6 +981,7 @@ export type Database = {
           key: string
           window_start: string
         }
+        ComputedFields: never
         Insert: {
           count?: number
           key: string
@@ -978,19 +999,20 @@ export type Database = {
           key: string
           updated_at: string
           updated_by: string | null
-          value: Json
+          value: NonNullable<Json>
         }
+        ComputedFields: never
         Insert: {
           key: string
           updated_at?: string
           updated_by?: string | null
-          value: Json
+          value: NonNullable<Json>
         }
         Update: {
           key?: string
           updated_at?: string
           updated_by?: string | null
-          value?: Json
+          value?: NonNullable<Json>
         }
         Relationships: [
           {
@@ -1008,7 +1030,7 @@ export type Database = {
           created_at: string
           email: string | null
           id: string
-          links: Json
+          links: NonNullable<Json>
           name: string
           photo_url: string | null
           role: string
@@ -1018,12 +1040,13 @@ export type Database = {
           updated_at: string
           updated_by: string | null
         }
+        ComputedFields: never
         Insert: {
           bio_md?: string | null
           created_at?: string
           email?: string | null
           id?: string
-          links?: Json
+          links?: NonNullable<Json>
           name: string
           photo_url?: string | null
           role: string
@@ -1038,7 +1061,7 @@ export type Database = {
           created_at?: string
           email?: string | null
           id?: string
-          links?: Json
+          links?: NonNullable<Json>
           name?: string
           photo_url?: string | null
           role?: string
@@ -1065,6 +1088,7 @@ export type Database = {
           name: string
           sort_order: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -1089,6 +1113,7 @@ export type Database = {
           source: string | null
           unsubscribed_at: string | null
         }
+        ComputedFields: never
         Insert: {
           confirmed_at?: string | null
           created_at?: string
@@ -1119,7 +1144,10 @@ export type Database = {
         Returns: boolean
       }
       delete_admin_user: { Args: { target_id: string }; Returns: undefined }
-      dispatch_rebuild_if_due: { Args: never; Returns: undefined }
+      dispatch_rebuild_if_due: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       get_secret: { Args: { p_name: string }; Returns: string }
       has_permission: {
         Args: { lvl: string; res: string; uid: string }
@@ -1128,7 +1156,7 @@ export type Database = {
       is_admin: { Args: { uid: string }; Returns: boolean }
       is_owner: { Args: { uid: string }; Returns: boolean }
       list_cms_users: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           avatar_url: string
           email: string
@@ -1158,7 +1186,7 @@ export type Database = {
         }[]
       }
       mcp_list_connections: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           calls_30d: number
           created_at: string
@@ -1181,8 +1209,11 @@ export type Database = {
         Args: { p_id: string; p_name: string; p_scopes: string[] }
         Returns: undefined
       }
-      queue_rebuild: { Args: never; Returns: undefined }
-      touch_profile_activity: { Args: never; Returns: string }
+      queue_rebuild: { Args: Record<PropertyKey, never>; Returns: undefined }
+      touch_profile_activity: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
     }
     Enums: {
       [_ in never]: never
@@ -1201,12 +1232,12 @@ export type Tables<
   DefaultSchemaTableNameOrOptions extends
     | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
         DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -1230,11 +1261,11 @@ export type TablesInsert<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -1255,11 +1286,11 @@ export type TablesUpdate<
   DefaultSchemaTableNameOrOptions extends
     | keyof DefaultSchema["Tables"]
     | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -1280,11 +1311,11 @@ export type Enums<
   DefaultSchemaEnumNameOrOptions extends
     | keyof DefaultSchema["Enums"]
     | { schema: keyof DatabaseWithoutInternals },
-  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
-    : never = never,
+    : never) = never,
 > = DefaultSchemaEnumNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
@@ -1297,11 +1328,11 @@ export type CompositeTypes<
   PublicCompositeTypeNameOrOptions extends
     | keyof DefaultSchema["CompositeTypes"]
     | { schema: keyof DatabaseWithoutInternals },
-  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
     ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
-    : never = never,
+    : never) = never,
 > = PublicCompositeTypeNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
