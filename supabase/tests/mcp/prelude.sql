@@ -28,3 +28,4 @@ create function cron.unschedule(bigint) returns boolean language sql as
 create function net.http_post(url text, body jsonb default '{}', params jsonb default '{}', headers jsonb default '{}', timeout_milliseconds int default 5000)
   returns bigint language sql as $$ select 1::bigint $$;
 alter database postgres set search_path = "$user", public, extensions;
+create table cron.job_run_details (runid bigint, start_time timestamptz); -- la limpia 0049
