@@ -66,7 +66,11 @@ t("rotar: la anterior vale 24 h, o nada si se corta ya", async () => {
   assert.ok((await open(c.key)).ok && (await open(second)).ok);
   await sql`update mcp.connections set prev_key_expires_at = now() - interval '1 second'`;
   assert.equal((await open(c.key)).ok, false);
+  const again = await rotate(false);
+  await assert.rejects(rotate(false), /rotation_pending/); // no corta antes de lo prometido
+  assert.ok((await open(second)).ok && (await open(again)).ok);
   const third = await rotate(true);
+  assert.equal((await open(again)).ok, false);
   assert.equal((await open(second)).ok, false);
   assert.equal((await open(third)).ok, true);
 });
@@ -157,14 +161,39 @@ t("la búsqueda ignora tildes y encuentra por autor o ISBN", async () => {
   assert.equal((await call(key, "buscar_libros", { consulta: "100%" })).data.total, 0);
 });
 
+t("un pedido de más de 20 libros se lee completo por partes", async () => {
+  await sql`insert into public.purchase_intent_items (intent_id, book_title, book_slug, unit_price, quantity, position)
+    select ${ORDER}, 'Libro ' || n, 'libro-' || n, 1, 1, n from generate_series(1, 44) n`;
+  const { key } = await connection(["pedidos:leer"]);
+  const slugs = new Set<string>();
+  let desde: number | null = 0;
+  while (desde !== null) {
+    const { data } = await call(key, "ver_pedido", { pedido: ORDER, desde });
+    assert.equal(data.libros_total, 45);
+    for (const l of data.libros) slugs.add(l.slug);
+    desde = data.siguiente;
+  }
+  assert.equal(slugs.size, 45);
+});
+
+t("el registro conserva como mucho 10.000 filas por conexión", async () => {
+  const { id } = await connection(["catalogo:leer"]);
+  await sql`insert into mcp.calls (connection_id, tool, outcome) select ${id}, 'leer_guia', 'ok' from generate_series(1, 10050)`;
+  const src = await Deno.readTextFile(new URL("../../migrations/0050_mcp_connections.sql", import.meta.url));
+  await sql.unsafe(/\$\$ (delete from mcp\.calls[\s\S]*?) \$\$/.exec(src)![1]);
+  assert.equal((await sql`select count(*)::int as n from mcp.calls`)[0].n, 10000);
+});
+
 t("cambiar estado: solo el estado, queda registrado y repetir no duplica", async () => {
   const { key } = await connection(["pedidos:leer", "pedidos:estado"]);
-  const [before] = await sql`select to_jsonb(o) - 'status' - 'updated_at' as j from public.purchase_intents o where id = ${ORDER}`;
+  await sql`update public.purchase_intents set updated_by = ${ADMIN} where id = ${ORDER}`;
+  const [before] = await sql`select to_jsonb(o) - 'status' - 'updated_at' - 'updated_by' as j from public.purchase_intents o where id = ${ORDER}`;
   const r = await call(key, "cambiar_estado_pedido", { pedido: ORDER, estado: "enviado" });
   assert.deepEqual(r.data, { pedido: "a1b2c3d4", estado_anterior: "pendiente", estado: "enviado", cambio: true });
   assert.equal((await call(key, "cambiar_estado_pedido", { pedido: ORDER, estado: "enviado" })).data.cambio, false);
-  const [after] = await sql`select status, to_jsonb(o) - 'status' - 'updated_at' as j from public.purchase_intents o where id = ${ORDER}`;
+  const [after] = await sql`select status, updated_by, to_jsonb(o) - 'status' - 'updated_at' - 'updated_by' as j from public.purchase_intents o where id = ${ORDER}`;
   assert.equal(after.status, "sent");
+  assert.equal(after.updated_by, null); // no se le atribuye a la última persona
   assert.deepEqual(after.j, before.j);
   assert.equal((await sql`select 1 from public.audit_log where resource = 'orders'`).length, 1);
   assert.equal((await call(key, "cambiar_estado_pedido", { pedido: ORDER, estado: "sent'; drop" })).error, "invalid");

@@ -108,10 +108,10 @@ t("alertas: desde ahora, sin repetir, sin perder y sin pedidos a medias", async 
 
   const start = await poll(null);
   assert.deepEqual(start.events, []); // los viejos no se anuncian
-  const back = `${new Date(Date.now() - 5 * 60_000).toISOString()}|00000000-0000-0000-0000-000000000000`;
+  const back = `${new Date(Date.now() - 10 * 60_000).toISOString()}|00000000-0000-0000-0000-000000000000`;
   await order("c1b2c3d4-0000-4000-8000-000000000003", "Luis Paz", "2 minutes");
   await order("d1b2c3d4-0000-4000-8000-000000000004", "Eva Sol", "1 minute");
-  await order("e1b2c3d4-0000-4000-8000-000000000005", "Sin Libros", "30 seconds", false);
+  await order("e1b2c3d4-0000-4000-8000-000000000005", "Sin Libros", "6 minutes", false);
   await order("f1b2c3d4-0000-4000-8000-000000000006", "Muy Reciente", "2 seconds");
   const first = await poll(back);
   assert.deepEqual(first.events.map((e: { data: { cliente: string } }) => e.data.cliente), ["Luis P.", "Eva S."]);
@@ -121,6 +121,17 @@ t("alertas: desde ahora, sin repetir, sin perder y sin pedidos a medias", async 
   await sql`update public.purchase_intents set created_at = now() - interval '11 seconds' where id = 'f1b2c3d4-0000-4000-8000-000000000006'`;
   const later = await poll(again.cursor);
   assert.deepEqual(later.events.map((e: { data: { pedido: string } }) => e.data.pedido), ["f1b2c3d4"]);
+
+  // Uno lento en guardar sus libros detiene al siguiente: ninguno se pierde.
+  const slow = "a2b2c3d4-0000-4000-8000-000000000007";
+  await sql`update public.purchase_intents set created_at = created_at - interval '2 minutes' where id = 'f1b2c3d4-0000-4000-8000-000000000006'`;
+  const from = `${new Date(Date.now() - 50_000).toISOString()}|00000000-0000-0000-0000-000000000000`;
+  await order(slow, "Lento", "40 seconds", false);
+  await order("b2b2c3d4-0000-4000-8000-000000000008", "Rápido", "20 seconds");
+  const held = await poll(from);
+  assert.deepEqual(held.events, []);
+  await sql`insert into public.purchase_intent_items (intent_id, book_title, book_slug, unit_price, quantity) values (${slow}, 'L', 'l', 1, 1)`;
+  assert.deepEqual((await poll(held.cursor)).events.map((e: { data: { pedido: string } }) => e.data.pedido), ["a2b2c3d4", "b2b2c3d4"]);
 });
 
 t("alertas: sin permiso no existen", async () => {

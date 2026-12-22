@@ -59,6 +59,7 @@ const GUIDES: Guide[] = [
 - **pendiente**: el cliente envió el pedido y nadie lo ha marcado todavía.
 - **enviado**, **completado** y **cancelado**: los marca el equipo.
 - El total es el valor de los libros. Un pedido no es un pago: no digas que está pagado.
+- Si \`ver_pedido\` trae \`siguiente\`, faltan libros: pídelos con \`desde\` antes de decir qué lleva el pedido.
 - Si la lista trae \`siguiente\`, hay más: pídelos con \`desde\` antes de dar un total.
 
 ## Datos personales

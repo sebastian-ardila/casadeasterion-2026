@@ -78,8 +78,8 @@ export const TOOLS: Record<string, Tool> = {
   },
   ver_pedido: {
     title: "Ver un pedido",
-    description: "Un pedido con sus libros, cantidades y precios. Sin datos de contacto; dice si el cliente dejó notas.",
-    input: z.object({ pedido }),
+    description: "Un pedido con sus libros, cantidades y precios, de 20 en 20 libros. Sin datos de contacto; dice si el cliente dejó notas.",
+    input: z.object({ pedido, desde }),
   },
   resumen_pedidos: {
     title: "Resumen de pedidos",

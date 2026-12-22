@@ -75,7 +75,10 @@ revoke all on all tables in schema mcp from public, anon, authenticated;
 select cron.schedule(
   'mcp_calls_gc',
   '23 6 * * *',
-  $$ delete from mcp.calls where created_at < now() - interval '90 days' $$
+  -- El tope por conexión evita que un cliente en bucle llene los 500 MB de Free.
+  $$ delete from mcp.calls where created_at < now() - interval '90 days'
+        or id in (select id from (select id, row_number() over (partition by connection_id order by id desc) n
+                                    from mcp.calls) t where n > 10000) $$
 );
 
 -- # 3. Qué permiso pide cada herramienta --------------------------------
@@ -500,16 +503,23 @@ begin
 end;
 $$;
 
+-- Un pedido admite 50 libros; van de 20 en 20 para caber en la respuesta.
 create or replace function mcp.t_ver_pedido(p_args jsonb)
 returns jsonb language sql stable set search_path = '' as $$
   select mcp.order_summary(o) || jsonb_build_object(
+    'libros_total', c.n, 'desde', d.v,
+    'siguiente', case when c.n > d.v + 20 then d.v + 20 end,
     'actualizado', mcp.local_time(o.updated_at),
     'tiene_notas', coalesce(btrim(o.notes), '') <> '',
     'libros', coalesce((select jsonb_agg(jsonb_build_object(
         'titulo', left(i.book_title, 200), 'slug', i.book_slug, 'cantidad', i.quantity,
-        'precio_unitario', i.unit_price) order by i.position)
-      from (select * from public.purchase_intent_items where intent_id = o.id order by position limit 20) i), '[]'::jsonb))
-  from public.purchase_intents o where o.id = mcp.order_id(p_args);
+        'precio_unitario', i.unit_price) order by i.position, i.id)
+      from (select * from public.purchase_intent_items where intent_id = o.id
+             order by position, id offset d.v limit 20) i), '[]'::jsonb))
+  from public.purchase_intents o
+  cross join (select mcp.arg_int(p_args, 'desde', 0, 0, 1000) v) d
+  cross join lateral (select count(*)::int n from public.purchase_intent_items where intent_id = o.id) c
+  where o.id = mcp.order_id(p_args);
 $$;
 
 create or replace function mcp.t_resumen_pedidos(p_args jsonb)
@@ -555,7 +565,8 @@ begin
   end if;
   select status into v_old from public.purchase_intents where id = v_id for update;
   if v_old is distinct from v_new then
-    update public.purchase_intents set status = v_new where id = v_id;
+    -- Sin usuario, set_updated_by() dejaría a la última persona como autora.
+    update public.purchase_intents set status = v_new, updated_by = null where id = v_id;
     -- El trigger de auditoría ignora los cambios sin usuario; este se anota aquí.
     insert into public.audit_log (actor_id, action, resource, table_name, record_id, record_label, details)
     values (null, 'update', 'orders', 'purchase_intents', v_id::text, 'Pedido ' || left(v_id::text, 8),
@@ -573,7 +584,8 @@ $$;
 -- El cursor es «fecha|id» del último pedido entregado. Sin cursor, se empieza
 -- desde ahora. Solo se anuncian pedidos con más de 10 segundos y con libros:
 -- submit-order inserta primero la cabecera y la borra si los libros fallan, y
--- sin la espera un pedido lento quedaría detrás del cursor y se perdería.
+-- sin la espera un pedido lento quedaría detrás del cursor y se perdería. Por lo
+-- mismo, un pedido aún sin libros detiene a los posteriores hasta 5 minutos.
 create or replace function mcp.t_evento_pedido_nuevo(p_args jsonb)
 returns jsonb language plpgsql stable set search_path = '' as $$
 declare
@@ -586,6 +598,10 @@ declare
   v_n      int;
   v_next   text;
 begin
+  select least(v_until, min(o.created_at) - interval '1 microsecond') into v_until
+    from public.purchase_intents o
+   where o.created_at > now() - interval '5 minutes'
+     and not exists (select 1 from public.purchase_intent_items i where i.intent_id = o.id);
   if v_cursor is null then
     return jsonb_build_object('eventos', '[]'::jsonb, 'hay_mas', false,
       'cursor', to_char(v_until at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')
@@ -813,6 +829,12 @@ returns jsonb language plpgsql volatile security definer set search_path = '' as
 declare v_key text := mcp.new_key(); v_name text;
 begin
   perform mcp.assert_owner();
+  -- Solo se guarda una clave anterior: rotar otra vez cortaría antes de tiempo
+  -- la que aún está en uso.
+  if not coalesce(p_cut_now, false) and exists (
+    select 1 from mcp.connections where id = p_id and revoked_at is null and prev_key_expires_at > now()) then
+    raise exception 'rotation_pending' using errcode = '22023';
+  end if;
   update mcp.connections set
     prev_key_hash = case when p_cut_now then null else key_hash end,
     prev_key_expires_at = case when p_cut_now then null else now() + interval '24 hours' end,
