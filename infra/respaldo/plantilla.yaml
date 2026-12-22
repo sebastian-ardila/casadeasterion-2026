@@ -1,0 +1,152 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Copia diaria de Casa de Asterion (Supabase) a un bucket privado.
+# CodeBuild tiene 100 min/mes gratis que no caducan (arm1.small); cada corrida usa 1-2.
+Parameters:
+  Bucket: { Type: String }
+  Correo: { Type: String, Description: Recibe un aviso solo si la copia falla }
+  PgHost: { Type: String }
+  PgUsuario: { Type: String }
+  SupabaseUrl: { Type: String }
+
+Resources:
+  Copias:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Ref Bucket
+      PublicAccessBlockConfiguration:
+        { BlockPublicAcls: true, BlockPublicPolicy: true, IgnorePublicAcls: true, RestrictPublicBuckets: true }
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: { SSEAlgorithm: AES256 }
+      LifecycleConfiguration:
+        Rules:
+          - { Id: base-35-dias, Status: Enabled, Prefix: base/, ExpirationInDays: 35 }
+          - Id: subidas-a-medias
+            Status: Enabled
+            AbortIncompleteMultipartUpload: { DaysAfterInitiation: 2 }
+      Tags: [{ Key: Project, Value: casadeasterion }]
+
+  SoloHttps:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref Copias
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Deny
+            Principal: "*"
+            Action: s3:*
+            Resource: [!GetAtt Copias.Arn, !Sub "${Copias.Arn}/*"]
+            Condition: { Bool: { "aws:SecureTransport": "false" } }
+
+  Registros:
+    Type: AWS::Logs::LogGroup
+    Properties: { LogGroupName: /casadeasterion/respaldo, RetentionInDays: 30 }
+
+  # Puede escribir copias, pero no leerlas ni borrarlas.
+  RolCopia:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement: [{ Effect: Allow, Principal: { Service: codebuild.amazonaws.com }, Action: sts:AssumeRole }]
+      Policies:
+        - PolicyName: copia
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: s3:PutObject
+                Resource: [!Sub "${Copias.Arn}/base/*", !Sub "${Copias.Arn}/archivos/*"]
+              - { Effect: Allow, Action: s3:GetObject, Resource: !Sub "${Copias.Arn}/codigo/*" }
+              - { Effect: Allow, Action: s3:ListBucket, Resource: !GetAtt Copias.Arn }
+              - Effect: Allow
+                Action: ssm:GetParameters
+                Resource: !Sub "arn:aws:ssm:${AWS::Region}:${AWS::AccountId}:parameter/casadeasterion/respaldo/*"
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !GetAtt Registros.Arn
+
+  Copia:
+    Type: AWS::CodeBuild::Project
+    Properties:
+      Name: casadeasterion-respaldo
+      ServiceRole: !GetAtt RolCopia.Arn
+      Artifacts: { Type: NO_ARTIFACTS }
+      TimeoutInMinutes: 10
+      ConcurrentBuildLimit: 1
+      LogsConfig: { CloudWatchLogs: { Status: ENABLED, GroupName: !Ref Registros } }
+      Environment:
+        Type: ARM_CONTAINER
+        ComputeType: BUILD_GENERAL1_SMALL
+        Image: aws/codebuild/amazonlinux-aarch64-standard:3.0
+        EnvironmentVariables:
+          - { Name: BUCKET, Value: !Ref Copias }
+          - { Name: SUPABASE_URL, Value: !Ref SupabaseUrl }
+          - { Name: PGHOST, Value: !Ref PgHost }
+          - { Name: PGPORT, Value: "5432" }
+          - { Name: PGDATABASE, Value: postgres }
+          - { Name: PGUSER, Value: !Ref PgUsuario }
+          - { Name: PGPASSWORD, Type: PARAMETER_STORE, Value: /casadeasterion/respaldo/clave }
+          - { Name: CLAVE_PUBLICA, Type: PARAMETER_STORE, Value: /casadeasterion/respaldo/anon }
+      Source:
+        Type: NO_SOURCE
+        BuildSpec: |
+          version: 0.2
+          phases:
+            install:
+              commands:
+                - dnf install -y -q postgresql17
+            build:
+              commands:
+                - aws s3 cp --only-show-errors "s3://$BUCKET/codigo/respaldo.sh" /tmp/respaldo.sh
+                - bash /tmp/respaldo.sh
+      Tags: [{ Key: Project, Value: casadeasterion }]
+
+  RolReloj:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement: [{ Effect: Allow, Principal: { Service: events.amazonaws.com }, Action: sts:AssumeRole }]
+      Policies:
+        - PolicyName: iniciar
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement: [{ Effect: Allow, Action: codebuild:StartBuild, Resource: !GetAtt Copia.Arn }]
+
+  Diario:
+    Type: AWS::Events::Rule
+    Properties:
+      Description: Copia diaria a las 3:40 a. m. de Colombia
+      ScheduleExpression: cron(40 8 * * ? *)
+      Targets: [{ Id: copia, Arn: !GetAtt Copia.Arn, RoleArn: !GetAtt RolReloj.Arn }]
+
+  Avisos:
+    Type: AWS::SNS::Topic
+    Properties:
+      Subscription: [{ Protocol: email, Endpoint: !Ref Correo }]
+  PermisoAvisos:
+    Type: AWS::SNS::TopicPolicy
+    Properties:
+      Topics: [!Ref Avisos]
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement: [{ Effect: Allow, Principal: { Service: events.amazonaws.com }, Action: sns:Publish, Resource: !Ref Avisos }]
+  SiFalla:
+    Type: AWS::Events::Rule
+    Properties:
+      EventPattern:
+        source: [aws.codebuild]
+        detail-type: [CodeBuild Build State Change]
+        detail:
+          project-name: [!Ref Copia]
+          build-status: [FAILED, FAULT, STOPPED, TIMED_OUT]
+      Targets:
+        - Id: correo
+          Arn: !Ref Avisos
+          InputTransformer:
+            InputPathsMap: { estado: $.detail.build-status }
+            InputTemplate: '"La copia diaria de Casa de Asterion fallo (<estado>). Revisa CodeBuild > casadeasterion-respaldo en AWS us-east-1."'
