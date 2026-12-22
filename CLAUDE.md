@@ -29,7 +29,8 @@ Local clone (typical setup):
 
 - `apps/web` — Astro 5 SSG, Tailwind 4, deployed to AWS Amplify (`casadeasterionediciones.com`)
 - `supabase/migrations/` — versioned SQL migrations applied via Supabase MCP
-- `supabase/functions/` — Deno edge functions (`subscribe`, `confirm-subscription`, `unsubscribe`)
+- `supabase/functions/` — Deno edge functions (`subscribe`, `confirm-subscription`, `unsubscribe`, `submit-order`, `mcp`)
+- `supabase/functions/mcp/` — MCP server for external clients (Muginn, Claude); see its README. Permissions are enforced in Postgres (schema `mcp`, migration 0050). Tests: `supabase/tests/mcp/run.sh`
 - `supabase/types/database.types.ts` — generated TypeScript types (source of truth)
 
 ## Database types — KEEP SISTER REPO IN SYNC

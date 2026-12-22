@@ -1139,6 +1139,48 @@ export type Database = {
           role: string
         }[]
       }
+      mcp_call: {
+        Args: { p_args?: Json; p_key: string; p_tool: string }
+        Returns: Json
+      }
+      mcp_create_connection: {
+        Args: { p_name: string; p_scopes: string[] }
+        Returns: Json
+      }
+      mcp_list_calls: {
+        Args: { p_id: string; p_limit?: number }
+        Returns: {
+          created_at: string
+          detail: string
+          outcome: string
+          row_count: number
+          tool: string
+        }[]
+      }
+      mcp_list_connections: {
+        Args: never
+        Returns: {
+          calls_30d: number
+          created_at: string
+          id: string
+          key_hint: string
+          last_used_at: string
+          name: string
+          prev_key_expires_at: string
+          revoked_at: string
+          scopes: string[]
+        }[]
+      }
+      mcp_open: { Args: { p_key: string }; Returns: Json }
+      mcp_revoke_connection: { Args: { p_id: string }; Returns: undefined }
+      mcp_rotate_connection: {
+        Args: { p_cut_now?: boolean; p_id: string }
+        Returns: Json
+      }
+      mcp_update_connection: {
+        Args: { p_id: string; p_name: string; p_scopes: string[] }
+        Returns: undefined
+      }
       queue_rebuild: { Args: never; Returns: undefined }
       touch_profile_activity: { Args: never; Returns: string }
     }

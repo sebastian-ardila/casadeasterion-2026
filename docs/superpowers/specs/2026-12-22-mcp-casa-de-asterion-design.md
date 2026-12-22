@@ -27,9 +27,9 @@ necesita la service key.
 ## Partes
 
 - `supabase/migrations/0050_mcp_connections.sql`
-  - `mcp_connections`: nombre, permisos, hash SHA-256 de la clave, últimos 4
+  - `mcp.connections`: nombre, permisos, hash SHA-256 de la clave, últimos 4
     caracteres, clave anterior con vencimiento, último uso, revocación.
-  - `mcp_calls`: herramienta, resultado, filas y hora. Sin argumentos ni datos
+  - `mcp.calls`: herramienta, resultado, filas y hora. Sin argumentos ni datos
     personales. Se borra a los 90 días.
   - RPC del dueño (`is_owner`): crear, actualizar, rotar, revocar.
   - RPC del servidor (`anon`, exigen la clave): `mcp_open` y `mcp_call`.

@@ -1,0 +1,11 @@
+{
+  "imports": {
+    "@modelcontextprotocol/server": "npm:@modelcontextprotocol/server@2.6.0",
+    "@modelcontextprotocol/server/ext/skills": "npm:@modelcontextprotocol/server@2.6.0/ext/skills",
+    "@modelcontextprotocol/server/ext/events": "npm:@modelcontextprotocol/server@2.6.0/ext/events",
+    "@modelcontextprotocol/client": "npm:@modelcontextprotocol/client@2.6.0",
+    "@modelcontextprotocol/sdk/": "npm:/@modelcontextprotocol/sdk@1.30.0/",
+    "postgres": "npm:postgres@3.4.7",
+    "zod": "npm:zod@4.4.3"
+  }
+}
